@@ -3,8 +3,9 @@
 //! last-known-good `Arc<Theme>` retention.
 
 use crate::appearance::SystemAppearance;
-use crate::config::{ThemeConfig, ThemeModeConfig};
+use crate::config::{CssDialect, ThemeConfig, ThemeModeConfig};
 use crate::error::{SourceLocation, ThemeError, ThemeWarning, WarningKind};
+use crate::export::{ExportAlert, ExportOutcome, export_css_file};
 use crate::theme_file::{
     MOINSTECH_TOML, ResolveOptions, load_spanned_document, load_toml_with_options, moinstech,
 };
@@ -86,6 +87,11 @@ pub struct ThemeStore {
     last_glass_fingerprint: u64,
     last_non_glass_fingerprint: u64,
     last_system: SystemAppearance,
+    last_export_path: String,
+    last_export_dialect: CssDialect,
+    last_export_outcome: Option<ExportOutcome>,
+    last_export_warnings: Vec<ThemeWarning>,
+    export_alerts: Vec<ExportAlert>,
     stats: ThemeStoreStats,
 }
 
@@ -114,7 +120,7 @@ impl ThemeStore {
     ) -> Result<(Self, Vec<ThemeWarning>), ThemeError> {
         let theme_cfg = read_theme_config(cfg)?;
         let started = Instant::now();
-        let (theme, warnings) = match load_candidate(&search_dirs, &theme_cfg, system) {
+        let (theme, mut warnings) = match load_candidate(&search_dirs, &theme_cfg, system) {
             Ok((t, w)) => (t, w),
             Err(mut rej_warnings) => {
                 let fallback_opts = ResolveOptions {
@@ -148,15 +154,26 @@ impl ThemeStore {
         let duration_us = started.elapsed().as_micros();
         log_theme_loaded(&theme, &theme_cfg, fp, duration_us);
 
-        let store = Self {
+        let export_path = theme_cfg.export().css().to_owned();
+        let export_dialect = *theme_cfg.export().css_dialect();
+        let mut store = Self {
             current: Arc::new(theme),
             search_dirs,
             last_fingerprint: fp,
             last_glass_fingerprint: glass_fp,
             last_non_glass_fingerprint: non_glass_fp,
             last_system: system,
+            last_export_path: export_path.clone(),
+            last_export_dialect: export_dialect,
+            last_export_outcome: None,
+            last_export_warnings: Vec::new(),
+            export_alerts: Vec::new(),
             stats: ThemeStoreStats::default(),
         };
+        if !export_path.is_empty() {
+            store.run_auto_export(Path::new(&export_path), export_dialect);
+            warnings.extend(store.last_export_warnings.iter().cloned());
+        }
         Ok((store, warnings))
     }
 
@@ -180,6 +197,64 @@ impl ThemeStore {
     #[must_use]
     pub const fn stats(&self) -> ThemeStoreStats {
         self.stats
+    }
+
+    /// Drains any pending user alerts raised by automatic CSS export (for example
+    /// when a foreign target file is refused under owner D5).
+    #[must_use]
+    pub fn take_export_alerts(&mut self) -> Vec<ExportAlert> {
+        core::mem::take(&mut self.export_alerts)
+    }
+
+    /// Returns diagnostics from the most recent automatic CSS export attempt.
+    #[must_use]
+    pub fn last_export_warnings(&self) -> &[ThemeWarning] {
+        &self.last_export_warnings
+    }
+
+    /// Returns the outcome of the most recent automatic CSS export attempt, if any.
+    #[must_use]
+    pub fn last_export_outcome(&self) -> Option<&ExportOutcome> {
+        self.last_export_outcome.as_ref()
+    }
+
+    fn run_auto_export(&mut self, path: &Path, dialect: CssDialect) {
+        self.last_export_warnings.clear();
+        match export_css_file(&self.current, dialect, path, false) {
+            Ok(outcome @ (ExportOutcome::Written { .. } | ExportOutcome::UpToDate { .. })) => {
+                self.last_export_outcome = Some(outcome);
+            }
+            Ok(ExportOutcome::RefusedForeign {
+                path: p,
+                warning,
+                alert,
+            }) => {
+                self.last_export_warnings.push(warning.clone());
+                self.export_alerts.push(alert.clone());
+                self.last_export_outcome = Some(ExportOutcome::RefusedForeign {
+                    path: p,
+                    warning,
+                    alert,
+                });
+            }
+            Err(err) => {
+                tracing::warn!(
+                    theme = %self.current.meta.name,
+                    path = %path.display(),
+                    dialect = dialect.name(),
+                    error = %err,
+                    "automatic theme CSS export failed; keeping theme active until next change"
+                );
+                self.last_export_warnings.push(ThemeWarning {
+                    kind: WarningKind::ExportFailed,
+                    token: String::from("theme.export.css"),
+                    message: format!("cannot write theme CSS to {}: {err}", path.display()),
+                    location: None,
+                    warn_only: true,
+                });
+                self.last_export_outcome = None;
+            }
+        }
     }
 
     /// Reloads the active theme after a `ChangeSet` touching `theme.*`, a watched theme file,
@@ -212,8 +287,23 @@ impl ThemeStore {
             }
         };
 
+        let export_path = theme_cfg.export().css();
+        let export_dialect = *theme_cfg.export().css_dialect();
+        let export_cfg_changed = export_path.as_str() != self.last_export_path.as_str()
+            || export_dialect != self.last_export_dialect;
+
         let fp = candidate.fingerprint();
         if fp == self.last_fingerprint {
+            if export_cfg_changed {
+                self.last_export_path = export_path.to_owned();
+                self.last_export_dialect = export_dialect;
+                if export_path.is_empty() {
+                    self.last_export_warnings.clear();
+                    self.last_export_outcome = None;
+                } else {
+                    self.run_auto_export(Path::new(export_path), export_dialect);
+                }
+            }
             return Ok(ThemeReload::Unchanged);
         }
 
@@ -235,7 +325,16 @@ impl ThemeStore {
         self.last_fingerprint = fp;
         self.last_glass_fingerprint = glass_fp;
         self.last_non_glass_fingerprint = non_glass_fp;
+        self.last_export_path = export_path.to_owned();
+        self.last_export_dialect = export_dialect;
         self.stats.reloads += 1;
+
+        if export_path.is_empty() {
+            self.last_export_warnings.clear();
+            self.last_export_outcome = None;
+        } else {
+            self.run_auto_export(Path::new(export_path), export_dialect);
+        }
 
         Ok(ThemeReload::Changed { glass_only })
     }
