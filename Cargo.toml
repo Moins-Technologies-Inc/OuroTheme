@@ -19,8 +19,8 @@ error-trace = ["ouro-runtime/error-trace"]
 schema = ["ouro-config/schema"]
 
 [dependencies]
-ouro-config = { git = "ssh://git@github.com/Moins-Technologies-Inc/OuroConfig.git", rev = "3b54bbd4fa72fff922ba04aec049784c0861483d", default-features = false, features = ["store", "watch"] }
-ouro-runtime = { git = "ssh://git@github.com/Moins-Technologies-Inc/OuroRuntime.git", rev = "bfa735f5829b98c33913422fb27a5eb94fcd8e5f", default-features = false }
+ouro-config = { git = "https://github.com/Moins-Technologies-Inc/OuroConfig.git", rev = "3b54bbd4fa72fff922ba04aec049784c0861483d", default-features = false, features = ["store", "watch"] }
+ouro-runtime = { git = "https://github.com/Moins-Technologies-Inc/OuroRuntime.git", rev = "1dad88dffc67f007eb4f8d46f62a494fa4613270", default-features = false }
 serde = { version = "1.0.228", default-features = false, features = ["std", "derive"] }
 thiserror = { version = "2.0.21", default-features = false, features = ["std"] }
 toml_edit = { version = "0.25.19", default-features = false, features = ["parse", "display", "serde"] }
