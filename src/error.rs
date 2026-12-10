@@ -138,6 +138,39 @@ pub enum ThemeError {
         /// Creation-site trace (dev builds).
         trace: Trace,
     },
+    /// In-memory theme format migration failed.
+    #[error("cannot migrate theme '{name}' v{from}->v{to}: {message}")]
+    Migration {
+        /// Theme name.
+        name: String,
+        /// Source format version.
+        from: u32,
+        /// Target format version.
+        to: u32,
+        /// Failure detail.
+        message: String,
+        /// Creation-site trace (dev builds).
+        trace: Trace,
+    },
+    /// Underlying `ouro-config` store error.
+    #[error("config store error: {source}")]
+    Config {
+        /// Underlying config error.
+        #[source]
+        source: Box<ouro_config::ConfigError>,
+        /// Creation-site trace (dev builds).
+        trace: Trace,
+    },
+    /// Theme file I/O failure.
+    #[error("cannot read '{path}': {message}")]
+    Io {
+        /// Theme file path.
+        path: String,
+        /// Failure detail.
+        message: String,
+        /// Creation-site trace (dev builds).
+        trace: Trace,
+    },
     /// Embedded fallback theme could not be parsed (build-time bug).
     #[error("embedded MoinsTech theme failed to parse: {message}")]
     EmbeddedThemeInvalid {
@@ -156,8 +189,40 @@ impl ThemeError {
             Self::Parse { trace, .. }
             | Self::InvalidValue { trace, .. }
             | Self::ContrastViolation { trace, .. }
+            | Self::Migration { trace, .. }
+            | Self::Config { trace, .. }
+            | Self::Io { trace, .. }
             | Self::EmbeddedThemeInvalid { trace, .. } => trace,
             Self::InvalidColor { source, .. } => source.trace(),
+        }
+    }
+
+    /// Returns the source location attached to this error, if any.
+    #[must_use]
+    pub const fn location(&self) -> Option<SourceLocation> {
+        match self {
+            Self::Parse { location, .. }
+            | Self::InvalidColor { location, .. }
+            | Self::InvalidValue { location, .. } => *location,
+            Self::ContrastViolation { .. }
+            | Self::Migration { .. }
+            | Self::Config { .. }
+            | Self::Io { .. }
+            | Self::EmbeddedThemeInvalid { .. } => None,
+        }
+    }
+
+    /// Returns the dotted token name associated with this error, if any.
+    #[must_use]
+    pub fn token(&self) -> Option<&str> {
+        match self {
+            Self::InvalidColor { token, .. } | Self::InvalidValue { token, .. } => Some(token),
+            Self::ContrastViolation { foreground, .. } => Some(foreground),
+            Self::Migration { .. } => Some("theme.version"),
+            Self::Parse { .. }
+            | Self::Config { .. }
+            | Self::Io { .. }
+            | Self::EmbeddedThemeInvalid { .. } => None,
         }
     }
 }
@@ -171,12 +236,22 @@ pub enum WarningKind {
     ClampedValue,
     /// Glass field was invalid and inherited from `base`.
     InvalidGlassField,
-    /// Unknown token key encountered in a theme table.
+    /// Unknown token key encountered in a theme table or override.
     UnknownToken,
     /// Declared contrast pair fell below its target ratio.
     ContrastBelowThreshold,
     /// Theme format version is newer than this binary supports.
     NewerFormatVersion,
+    /// Token was converted by an in-memory format migration (`1 -> 2`).
+    MigratedToken,
+    /// In-memory theme format migration failed (theme rejected).
+    MigrationFailed,
+    /// Requested theme name was not found in the search path.
+    ThemeNotFound,
+    /// Theme file could not be read from disk.
+    ThemeUnreadable,
+    /// Theme file failed to parse or validate (theme rejected).
+    ParseFailed,
 }
 
 /// Non-fatal diagnostic emitted during theme resolution or validation.
@@ -186,7 +261,7 @@ pub struct ThemeWarning {
     pub kind: WarningKind,
     /// Affected token path.
     pub token: String,
-    /// Human-readable message.
+    /// Human-readable message (includes `<path>:<line>:<col>` when from a file).
     pub message: String,
     /// Optional 1-indexed line/column location.
     pub location: Option<SourceLocation>,

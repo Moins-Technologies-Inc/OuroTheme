@@ -1,54 +1,70 @@
-//! Pure `toml_edit` format-v2 theme parser, resolver, contrast checker and
-//! embedded MoinsTech preset.
+//! Pure `toml_edit` theme parser, migrator, variant/override/scale resolver,
+//! contrast checker and embedded MoinsTech preset.
 
+use crate::appearance::{ColorScheme, Contrast, SystemAppearance};
 use crate::color::Rgba;
+use crate::config::{ThemeModeConfig, ThemeOverrides};
+use crate::contrast::evaluate_contrast;
 use crate::error::{SourceLocation, ThemeError, ThemeWarning, WarningKind};
-use crate::glass::{BaseMaterial, GlassParams, GlassSet, Radius, ShadowParams};
+use crate::fallback::{apply_scales, fallback_moinstech_const};
+use crate::migrate::{SUPPORTED_FORMAT_VERSION, locate_key_in_doc, migrate_theme_table};
+use crate::roles::GlassRole;
 use crate::theme_parse::{
     parse_borders, parse_glass_set, parse_icons, parse_motion, parse_opacities, parse_radii,
     parse_shadows, parse_sizes, parse_spacing, parse_typography,
 };
-use crate::tokens::{
-    Ansi, Borders, ColorToken, Colors, ContrastTarget, FontWeight, Icons, Meta, Motion,
-    MotionTiming, Opacities, Padding, PageKind, Palette, Radii, ReducedMotion, Shadows, Sizes,
-    Spacing, Theme, ThemeMode, ThemeSource, Typography,
-};
+use crate::tokens::{ColorToken, Colors, Theme, ThemeMode, ThemeSource};
 use ouro_runtime::error::Trace;
+use std::path::Path;
 use std::sync::OnceLock;
-use toml_edit::{DocumentMut, Item, Table, Value};
+use toml_edit::{Document, DocumentMut, Item, Table};
+
+pub use crate::contrast::{ContrastCheckMode, ContrastReport};
 
 /// Embedded MoinsTech 2026 format-v2 TOML source.
 pub const MOINSTECH_TOML: &str = include_str!("../themes/moinstech.toml");
 
-const SUPPORTED_FORMAT_VERSION: u32 = 2;
-
-/// Contrast validation enforcement policy.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
-pub enum ContrastCheckMode {
-    /// Do not evaluate contrast pairs.
-    Off,
-    /// Report contrast violations as warnings.
-    #[default]
-    Warn,
-    /// Reject themes with non-glass contrast violations; glass pairs stay warn-only.
-    Enforce,
+/// Resolution options controlling mode/variant selection, overrides, scales and contrast checks.
+///
+/// ```
+/// use ouro_theme::{ContrastCheckMode, ResolveOptions, ThemeModeConfig};
+///
+/// let opts = ResolveOptions::default();
+/// assert_eq!(opts.mode, ThemeModeConfig::Dark);
+/// assert_eq!(opts.font_scale, 1.0);
+/// assert_eq!(opts.spacing_scale, 1.0);
+/// assert_eq!(opts.contrast_check, ContrastCheckMode::Warn);
+/// ```
+#[derive(Clone, Debug, PartialEq)]
+pub struct ResolveOptions {
+    /// Requested mode policy (`dark`, `light`, or `auto`).
+    pub mode: ThemeModeConfig,
+    /// Current system appearance (portal `color-scheme` and `contrast`).
+    pub system: SystemAppearance,
+    /// Whether portal `Contrast::High` selects `variants.high_contrast` when present.
+    pub follow_high_contrast: bool,
+    /// Global typography size multiplier (`0.5..=3.0`).
+    pub font_scale: f32,
+    /// Global spacing and padding multiplier (`0.5..=2.0`).
+    pub spacing_scale: f32,
+    /// Contrast check enforcement policy.
+    pub contrast_check: ContrastCheckMode,
+    /// Optional partial token overrides layered on top of the theme.
+    pub overrides: Option<ThemeOverrides>,
 }
 
-/// Evaluation result for one declared contrast pair.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct ContrastReport {
-    /// Foreground colour token.
-    pub foreground: ColorToken,
-    /// Background colour or glass role.
-    pub background: ContrastTarget,
-    /// Worst-case WCAG 2.x contrast ratio (min over black and white backdrops).
-    pub worst_ratio: f32,
-    /// Minimum required contrast ratio.
-    pub required: f32,
-    /// Whether this pair is permanently warn-only.
-    pub warn_only: bool,
-    /// `true` if `worst_ratio >= required`.
-    pub passed: bool,
+impl Default for ResolveOptions {
+    fn default() -> Self {
+        Self {
+            mode: ThemeModeConfig::Dark,
+            system: SystemAppearance::default(),
+            follow_high_contrast: false,
+            font_scale: 1.0,
+            spacing_scale: 1.0,
+            contrast_check: ContrastCheckMode::Warn,
+            overrides: None,
+        }
+    }
 }
 
 /// Output of loading and resolving a theme TOML document.
@@ -76,12 +92,11 @@ pub fn moinstech() -> Theme {
     static CACHED: OnceLock<Theme> = OnceLock::new();
     CACHED
         .get_or_init(|| {
-            match load_toml_str_inner(
-                MOINSTECH_TOML,
-                ThemeSource::Embedded,
-                ContrastCheckMode::Off,
-                None,
-            ) {
+            let opts = ResolveOptions {
+                contrast_check: ContrastCheckMode::Off,
+                ..ResolveOptions::default()
+            };
+            match load_toml_str_inner(MOINSTECH_TOML, ThemeSource::Embedded, &opts, None, None) {
                 Ok(outcome) => outcome.theme,
                 Err(err) => {
                     tracing::error!(error = %err, "embedded MoinsTech theme failed to parse");
@@ -92,7 +107,7 @@ pub fn moinstech() -> Theme {
         .clone()
 }
 
-/// Parses and resolves a format-v2 theme TOML string.
+/// Parses and resolves a theme TOML string using default [`ResolveOptions`].
 ///
 /// ```
 /// use ouro_theme::{ContrastCheckMode, MOINSTECH_TOML, ThemeSource, load_toml_str};
@@ -106,8 +121,30 @@ pub fn load_toml_str(
     source: ThemeSource,
     contrast_mode: ContrastCheckMode,
 ) -> Result<LoadOutcome, ThemeError> {
+    let opts = ResolveOptions {
+        contrast_check: contrast_mode,
+        ..ResolveOptions::default()
+    };
+    load_toml_with_options(toml_src, source, &opts)
+}
+
+/// Parses, migrates (in memory), applies variants/overrides/scales and resolves a theme TOML string.
+///
+/// ```
+/// use ouro_theme::{MOINSTECH_TOML, ResolveOptions, ThemeSource, load_toml_with_options};
+///
+/// let opts = ResolveOptions { font_scale: 1.25, ..ResolveOptions::default() };
+/// let outcome = load_toml_with_options(MOINSTECH_TOML, ThemeSource::Embedded, &opts)
+///     .expect("valid theme");
+/// assert_eq!(outcome.theme.meta.name, "moinstech");
+/// ```
+pub fn load_toml_with_options(
+    toml_src: &str,
+    source: ThemeSource,
+    opts: &ResolveOptions,
+) -> Result<LoadOutcome, ThemeError> {
     let base = moinstech();
-    load_toml_str_inner(toml_src, source, contrast_mode, Some(&base))
+    load_toml_str_inner(toml_src, source, opts, Some(&base), None)
 }
 
 /// Parses `base_toml`, merges `override_toml` on top, and resolves the combined theme.
@@ -135,7 +172,11 @@ pub fn load_toml_with_override(
     merge_tables(base_doc.as_table_mut(), override_doc.as_table());
     let merged = base_doc.to_string();
     let fallback = moinstech();
-    load_toml_str_inner(&merged, source, contrast_mode, Some(&fallback))
+    let opts = ResolveOptions {
+        contrast_check: contrast_mode,
+        ..ResolveOptions::default()
+    };
+    load_toml_str_inner(&merged, source, &opts, Some(&fallback), None)
 }
 
 /// Renders a deterministic canonical TOML dump of a resolved [`Theme`].
@@ -144,9 +185,32 @@ pub fn dump_resolved_toml(theme: &Theme) -> String {
     crate::theme_dump::dump_resolved_toml(theme)
 }
 
+/// Internal entry point accepting a spanned `ouro_config::toml::parse_file` document.
+pub(crate) fn load_spanned_document(
+    spanned_doc: &Document<String>,
+    file_path: &Path,
+    opts: &ResolveOptions,
+) -> Result<LoadOutcome, ThemeError> {
+    let fallback = moinstech();
+    let source = ThemeSource::File(file_path.display().to_string());
+    load_toml_str_inner(
+        spanned_doc.raw(),
+        source,
+        opts,
+        Some(&fallback),
+        Some((spanned_doc, file_path)),
+    )
+}
+
 fn parse_doc(src: &str) -> Result<DocumentMut, ThemeError> {
     src.parse::<DocumentMut>().map_err(|err| {
-        let location = err.span().map(|s| offset_to_line_col(src, s.start));
+        let location = err.span().map(|s| {
+            let (line, col) = ouro_config::toml::line_col(src, s.start);
+            SourceLocation {
+                line: line as usize,
+                col: col as usize,
+            }
+        });
         ThemeError::Parse {
             message: err.message().to_owned(),
             location,
@@ -155,7 +219,7 @@ fn parse_doc(src: &str) -> Result<DocumentMut, ThemeError> {
     })
 }
 
-fn merge_tables(dst: &mut Table, src: &Table) {
+pub(crate) fn merge_tables(dst: &mut Table, src: &Table) {
     for (k, v) in src.iter() {
         match (dst.get_mut(k), v) {
             (Some(Item::Table(dst_tbl)), Item::Table(src_tbl)) => {
@@ -168,34 +232,120 @@ fn merge_tables(dst: &mut Table, src: &Table) {
     }
 }
 
-fn offset_to_line_col(src: &str, offset: usize) -> SourceLocation {
-    let mut line = 1usize;
-    let mut col = 1usize;
-    for (i, ch) in src.char_indices() {
-        if i >= offset {
-            break;
+fn attach_location(err: ThemeError, spanned: Option<(&Document<String>, &Path)>) -> ThemeError {
+    if err.location().is_some() {
+        return err;
+    }
+    let Some((doc, _)) = spanned else {
+        return err;
+    };
+    let Some(tok) = err.token() else {
+        return err;
+    };
+    let segs: Vec<&str> = tok.split('.').collect();
+    let loc = locate_key_in_doc(doc, &segs);
+    match err {
+        ThemeError::InvalidColor { token, source, .. } => ThemeError::InvalidColor {
+            token,
+            location: loc,
+            source,
+        },
+        ThemeError::InvalidValue {
+            token,
+            message,
+            trace,
+            ..
+        } => ThemeError::InvalidValue {
+            token,
+            message,
+            location: loc,
+            trace,
+        },
+        other => other,
+    }
+}
+
+fn resolve_mode(
+    doc: &Table,
+    opts: &ResolveOptions,
+) -> (ThemeMode, &'static str, Option<&'static str>) {
+    let (requested, mode_source) = match opts.mode {
+        ThemeModeConfig::Dark => (ThemeMode::Dark, "config"),
+        ThemeModeConfig::Light => (ThemeMode::Light, "config"),
+        ThemeModeConfig::Auto => {
+            let m = match opts.system.color_scheme {
+                ColorScheme::Light => ThemeMode::Light,
+                ColorScheme::NoPreference | ColorScheme::Dark => ThemeMode::Dark,
+            };
+            (m, "system")
         }
-        if ch == '\n' {
-            line += 1;
-            col = 1;
-        } else {
-            col += 1;
+    };
+
+    let mut available: Vec<ThemeMode> = Vec::new();
+    if let Some(modes) = doc
+        .get("theme")
+        .and_then(Item::as_table)
+        .and_then(|t| t.get("modes"))
+        .and_then(Item::as_array)
+    {
+        for v in modes.iter() {
+            if let Some(s) = v.as_str() {
+                let m = match s {
+                    "light" => ThemeMode::Light,
+                    _ => ThemeMode::Dark,
+                };
+                if !available.contains(&m) {
+                    available.push(m);
+                }
+            }
         }
     }
-    SourceLocation { line, col }
+    let variants_tbl = doc.get("variants").and_then(Item::as_table);
+    let has_light_var = variants_tbl.and_then(|t| t.get("light")).is_some();
+    let has_dark_var = variants_tbl.and_then(|t| t.get("dark")).is_some();
+    if has_light_var && !available.contains(&ThemeMode::Light) {
+        available.push(ThemeMode::Light);
+    }
+    if has_dark_var && !available.contains(&ThemeMode::Dark) {
+        available.push(ThemeMode::Dark);
+    }
+    if available.is_empty() {
+        available.push(ThemeMode::Dark);
+    }
+
+    let resolved = if available.contains(&requested) {
+        requested
+    } else {
+        let first = available.first().copied().unwrap_or(ThemeMode::Dark);
+        tracing::info!(
+            requested = ?requested,
+            selected = ?first,
+            "requested mode variant missing; falling back to first available mode"
+        );
+        first
+    };
+
+    let variant_key = match resolved {
+        ThemeMode::Light if has_light_var => Some("light"),
+        ThemeMode::Dark if has_dark_var => Some("dark"),
+        _ => None,
+    };
+
+    (resolved, mode_source, variant_key)
 }
 
 fn load_toml_str_inner(
     toml_src: &str,
     source: ThemeSource,
-    contrast_mode: ContrastCheckMode,
+    opts: &ResolveOptions,
     fallback: Option<&Theme>,
+    spanned: Option<(&Document<String>, &Path)>,
 ) -> Result<LoadOutcome, ThemeError> {
-    let doc = parse_doc(toml_src)?;
+    let load_span = tracing::debug_span!("theme.load").entered();
+    let mut doc = parse_doc(toml_src)?;
     let mut warnings = Vec::new();
     let fb = fallback.cloned().unwrap_or_else(fallback_moinstech_const);
 
-    // 1. [theme] metadata
     let mut meta = fb.meta.clone();
     meta.source = source;
     if let Some(tbl) = doc.get("theme").and_then(Item::as_table) {
@@ -209,43 +359,90 @@ fn load_toml_str_inner(
             && let Ok(ver) = u32::try_from(v)
         {
             meta.version = ver;
-            if ver > SUPPORTED_FORMAT_VERSION {
-                warnings.push(ThemeWarning {
-                    kind: WarningKind::NewerFormatVersion,
-                    token: String::from("theme.version"),
-                    message: format!(
-                        "theme format version {ver} is newer than supported version {SUPPORTED_FORMAT_VERSION}"
-                    ),
-                    location: None,
-                    warn_only: true,
-                });
-            }
-        }
-        if let Some(modes) = tbl.get("modes").and_then(Item::as_array)
-            && let Some(first) = modes.get(0).and_then(Value::as_str)
-        {
-            meta.mode = match first {
-                "light" => ThemeMode::Light,
-                _ => ThemeMode::Dark,
-            };
         }
     }
 
-    // 2. [palette] (literals only; custom entries kept sorted)
+    migrate_theme_table(
+        doc.as_table_mut(),
+        meta.version,
+        &meta.name,
+        spanned.map(|(d, p)| (d, Some(p))),
+        &mut warnings,
+    )?;
+    if meta.version < SUPPORTED_FORMAT_VERSION {
+        meta.version = SUPPORTED_FORMAT_VERSION;
+    }
+    drop(load_span);
+
+    let resolve_span = tracing::debug_span!("theme.resolve", theme = %meta.name).entered();
+
+    let (resolved_mode, mode_source, variant_key) = resolve_mode(doc.as_table(), opts);
+    meta.mode = resolved_mode;
+    tracing::debug!(
+        variant = ?variant_key,
+        mode = ?resolved_mode,
+        mode_source,
+        color_scheme = ?opts.system.color_scheme,
+        contrast = ?opts.system.contrast,
+        "selected theme variant"
+    );
+
+    if let Some(vkey) = variant_key
+        && let Some(var_tbl) = doc
+            .get("variants")
+            .and_then(Item::as_table)
+            .and_then(|v| v.get(vkey))
+            .and_then(Item::as_table)
+            .cloned()
+    {
+        merge_tables(doc.as_table_mut(), &var_tbl);
+    }
+
+    if opts.follow_high_contrast
+        && opts.system.contrast == Contrast::High
+        && let Some(hc_tbl) = doc
+            .get("variants")
+            .and_then(Item::as_table)
+            .and_then(|v| v.get("high_contrast"))
+            .and_then(Item::as_table)
+            .cloned()
+    {
+        tracing::debug!(theme = %meta.name, "applying high_contrast variant");
+        merge_tables(doc.as_table_mut(), &hc_tbl);
+    }
+
+    if let Some(ovr) = &opts.overrides
+        && !ovr.is_empty()
+    {
+        let ovr_tbl = ovr.to_toml_table();
+        merge_tables(doc.as_table_mut(), &ovr_tbl);
+    }
+
     let mut palette = fb.palette;
     let mut custom_palette: Vec<(Box<str>, Rgba)> = Vec::new();
     if let Some(tbl) = doc.get("palette").and_then(Item::as_table) {
         for (k, item) in tbl.iter() {
-            let s = item.as_str().ok_or_else(|| ThemeError::InvalidValue {
-                token: format!("palette.{k}"),
-                message: "palette entry must be a hex colour string".to_owned(),
-                location: None,
-                trace: Trace::capture(),
+            let tok = format!("palette.{k}");
+            let s = item.as_str().ok_or_else(|| {
+                attach_location(
+                    ThemeError::InvalidValue {
+                        token: tok.clone(),
+                        message: "palette entry must be a hex colour string".to_owned(),
+                        location: None,
+                        trace: Trace::capture(),
+                    },
+                    spanned,
+                )
             })?;
-            let color = Rgba::parse(s).map_err(|source| ThemeError::InvalidColor {
-                token: format!("palette.{k}"),
-                location: None,
-                source,
+            let color = Rgba::parse(s).map_err(|source| {
+                attach_location(
+                    ThemeError::InvalidColor {
+                        token: tok,
+                        location: None,
+                        source,
+                    },
+                    spanned,
+                )
             })?;
             if !palette.set_builtin(k, color) {
                 custom_palette.push((k.into(), color));
@@ -254,7 +451,6 @@ fn load_toml_str_inner(
         custom_palette.sort_by(|a, b| a.0.cmp(&b.0));
     }
 
-    // 3. [ansi] (literals or palette refs)
     let mut ansi = fb.ansi;
     if let Some(tbl) = doc.get("ansi").and_then(Item::as_table) {
         for (k, item) in tbl.iter() {
@@ -262,9 +458,15 @@ fn load_toml_str_inner(
                 .strip_prefix("color")
                 .and_then(|n| n.parse::<usize>().ok())
             else {
+                let token = format!("ansi.{k}");
+                tracing::warn!(
+                    token = %token,
+                    kind = ?WarningKind::UnknownToken,
+                    "unknown ansi key"
+                );
                 warnings.push(ThemeWarning {
                     kind: WarningKind::UnknownToken,
-                    token: format!("ansi.{k}"),
+                    token,
                     message: format!("unknown ansi key '{k}'"),
                     location: None,
                     warn_only: true,
@@ -272,27 +474,45 @@ fn load_toml_str_inner(
                 continue;
             };
             if idx >= 16 {
+                let token = format!("ansi.{k}");
+                tracing::warn!(
+                    token = %token,
+                    kind = ?WarningKind::UnknownToken,
+                    index = idx,
+                    "ansi index out of range"
+                );
                 warnings.push(ThemeWarning {
                     kind: WarningKind::UnknownToken,
-                    token: format!("ansi.{k}"),
+                    token,
                     message: format!("ansi index {idx} out of range 0..16"),
                     location: None,
                     warn_only: true,
                 });
                 continue;
             }
-            let s = item.as_str().ok_or_else(|| ThemeError::InvalidValue {
-                token: format!("ansi.{k}"),
-                message: "ansi entry must be a colour string".to_owned(),
-                location: None,
-                trace: Trace::capture(),
+            let tok = format!("ansi.{k}");
+            let s = item.as_str().ok_or_else(|| {
+                attach_location(
+                    ThemeError::InvalidValue {
+                        token: tok.clone(),
+                        message: "ansi entry must be a colour string".to_owned(),
+                        location: None,
+                        trace: Trace::capture(),
+                    },
+                    spanned,
+                )
             })?;
             let color = palette
                 .resolve_literal_or_ref(s, &custom_palette)
-                .map_err(|source| ThemeError::InvalidColor {
-                    token: format!("ansi.{k}"),
-                    location: None,
-                    source,
+                .map_err(|source| {
+                    attach_location(
+                        ThemeError::InvalidColor {
+                            token: tok,
+                            location: None,
+                            source,
+                        },
+                        spanned,
+                    )
                 })?;
             if let Some(slot) = ansi.colors.get_mut(idx) {
                 *slot = color;
@@ -300,7 +520,6 @@ fn load_toml_str_inner(
         }
     }
 
-    // 4. [color] (semantic palette refs only; missing keys inherit from MoinsTech defaults)
     let mut color = fb.color;
     let color_tbl = doc.get("color").and_then(Item::as_table);
     for (idx, &tok) in ColorToken::ALL.iter().enumerate() {
@@ -310,11 +529,17 @@ fn load_toml_str_inner(
             match palette.resolve_ref(spec, &custom_palette) {
                 Ok(resolved) => tok.set(&mut color, resolved),
                 Err(err) => {
+                    let loc = spanned.and_then(|(d, _)| locate_key_in_doc(d, &["color", key]));
+                    tracing::warn!(
+                        token = tok.name(),
+                        kind = ?WarningKind::UnknownPaletteRef,
+                        "colour token refers to unknown palette entry"
+                    );
                     warnings.push(ThemeWarning {
                         kind: WarningKind::UnknownPaletteRef,
                         token: tok.name().to_owned(),
-                        message: err.to_string(),
-                        location: None,
+                        message: format!("{} refers to {}", tok.name(), err),
+                        location: loc,
                         warn_only: false,
                     });
                 }
@@ -328,9 +553,15 @@ fn load_toml_str_inner(
     if let Some(tbl) = color_tbl {
         for (k, _) in tbl.iter() {
             if ColorToken::from_name(k).is_none() {
+                let token = format!("color.{k}");
+                tracing::warn!(
+                    token = %token,
+                    kind = ?WarningKind::UnknownToken,
+                    "unknown colour token"
+                );
                 warnings.push(ThemeWarning {
                     kind: WarningKind::UnknownToken,
-                    token: format!("color.{k}"),
+                    token,
                     message: format!("unknown colour token '{k}'"),
                     location: None,
                     warn_only: true,
@@ -339,23 +570,55 @@ fn load_toml_str_inner(
         }
     }
 
-    // 5. Scales & glass
-    let radius = parse_radii(doc.get("radius").and_then(Item::as_table), fb.radius)?;
-    let space = parse_spacing(doc.get("space").and_then(Item::as_table), fb.space)?;
-    let size = parse_sizes(doc.get("size").and_then(Item::as_table), fb.size)?;
-    let typography = parse_typography(doc.get("type").and_then(Item::as_table), &fb.typography)?;
-    let border = parse_borders(doc.get("border").and_then(Item::as_table), fb.border)?;
-    let opacity = parse_opacities(doc.get("opacity").and_then(Item::as_table), fb.opacity)?;
-    let shadow = parse_shadows(doc.get("shadow").and_then(Item::as_table), fb.shadow)?;
-    let motion = parse_motion(doc.get("motion").and_then(Item::as_table), fb.motion)?;
-    let icon = parse_icons(doc.get("icon").and_then(Item::as_table), &fb.icon)?;
+    let radius = parse_radii(doc.get("radius").and_then(Item::as_table), fb.radius)
+        .map_err(|e| attach_location(e, spanned))?;
+    let mut space = parse_spacing(doc.get("space").and_then(Item::as_table), fb.space)
+        .map_err(|e| attach_location(e, spanned))?;
+    let size = parse_sizes(doc.get("size").and_then(Item::as_table), fb.size)
+        .map_err(|e| attach_location(e, spanned))?;
+    let mut typography = parse_typography(doc.get("type").and_then(Item::as_table), &fb.typography)
+        .map_err(|e| attach_location(e, spanned))?;
+    let border = parse_borders(doc.get("border").and_then(Item::as_table), fb.border)
+        .map_err(|e| attach_location(e, spanned))?;
+    let opacity = parse_opacities(doc.get("opacity").and_then(Item::as_table), fb.opacity)
+        .map_err(|e| attach_location(e, spanned))?;
+    let shadow = parse_shadows(doc.get("shadow").and_then(Item::as_table), fb.shadow)
+        .map_err(|e| attach_location(e, spanned))?;
+    let motion = parse_motion(doc.get("motion").and_then(Item::as_table), fb.motion)
+        .map_err(|e| attach_location(e, spanned))?;
+    let icon = parse_icons(doc.get("icon").and_then(Item::as_table), &fb.icon)
+        .map_err(|e| attach_location(e, spanned))?;
     let glass = parse_glass_set(
         doc.get("glass").and_then(Item::as_table),
         fb.glass,
         &palette,
         &custom_palette,
         &mut warnings,
-    )?;
+    )
+    .map_err(|e| attach_location(e, spanned))?;
+
+    if let Some(glass_tbl) = doc.get("glass").and_then(Item::as_table) {
+        for (k, _) in glass_tbl.iter() {
+            if GlassRole::from_name(k).is_none() {
+                let token = format!("glass.{k}");
+                tracing::warn!(
+                    token = %token,
+                    kind = ?WarningKind::UnknownToken,
+                    "unknown glass role"
+                );
+                warnings.push(ThemeWarning {
+                    kind: WarningKind::UnknownToken,
+                    token,
+                    message: format!("unknown glass role '{k}'"),
+                    location: None,
+                    warn_only: true,
+                });
+            }
+        }
+    }
+
+    apply_scales(&mut typography, &mut space, opts, &mut warnings)?;
+    drop(resolve_span);
 
     let theme = Theme {
         meta,
@@ -374,182 +637,13 @@ fn load_toml_str_inner(
         icon,
     };
 
-    let contrast = evaluate_contrast(&theme, contrast_mode, &mut warnings)?;
+    let contrast_span = tracing::debug_span!("theme.contrast", theme = %theme.meta.name).entered();
+    let contrast = evaluate_contrast(&theme, opts.contrast_check, &mut warnings)?;
+    drop(contrast_span);
 
     Ok(LoadOutcome {
         theme,
         warnings,
         contrast,
     })
-}
-
-fn evaluate_contrast(
-    theme: &Theme,
-    mode: ContrastCheckMode,
-    warnings: &mut Vec<ThemeWarning>,
-) -> Result<Vec<ContrastReport>, ThemeError> {
-    if mode == ContrastCheckMode::Off {
-        return Ok(Vec::new());
-    }
-    let black = Rgba::hex(0x000000);
-    let white = Rgba::hex(0xFFFFFF);
-    let mut reports = Vec::with_capacity(Colors::CONTRAST_RULES.len());
-
-    for rule in Colors::CONTRAST_RULES {
-        let fg = rule.foreground.get(&theme.color);
-        let (bg_name, bg_color) = match rule.background {
-            ContrastTarget::Color(tok) => (tok.name().to_owned(), tok.get(&theme.color)),
-            ContrastTarget::Glass(role) => {
-                let gp = theme.glass.get(role);
-                let tint = gp.tint.unwrap_or(gp.fallback);
-                (format!("glass({})", role.name()), tint)
-            }
-        };
-
-        let over_black = bg_color.over(black);
-        let over_white = bg_color.over(white);
-        let r_black = fg.over(over_black).contrast(over_black);
-        let r_white = fg.over(over_white).contrast(over_white);
-        let worst_ratio = r_black.min(r_white);
-        let passed = worst_ratio >= rule.min_ratio;
-
-        reports.push(ContrastReport {
-            foreground: rule.foreground,
-            background: rule.background,
-            worst_ratio,
-            required: rule.min_ratio,
-            warn_only: rule.warn_only,
-            passed,
-        });
-
-        if !passed {
-            if mode == ContrastCheckMode::Enforce && !rule.warn_only {
-                return Err(ThemeError::ContrastViolation {
-                    foreground: rule.foreground.name().to_owned(),
-                    background: bg_name,
-                    ratio: worst_ratio,
-                    required: rule.min_ratio,
-                    trace: Trace::capture(),
-                });
-            }
-            warnings.push(ThemeWarning {
-                kind: WarningKind::ContrastBelowThreshold,
-                token: rule.foreground.name().to_owned(),
-                message: format!(
-                    "{} on {} {:.2}:1 (< {:.2}:1){}",
-                    rule.foreground.name(),
-                    bg_name,
-                    worst_ratio,
-                    rule.min_ratio,
-                    if rule.warn_only { " (warn-only)" } else { "" }
-                ),
-                location: None,
-                warn_only: rule.warn_only,
-            });
-        }
-    }
-
-    Ok(reports)
-}
-
-fn fallback_moinstech_const() -> Theme {
-    let gp: GlassParams = BaseMaterial::Regular.default_params();
-    Theme {
-        meta: Meta {
-            name: "moinstech".to_owned(),
-            display_name: "MoinsTech 2026".to_owned(),
-            version: SUPPORTED_FORMAT_VERSION,
-            mode: ThemeMode::Dark,
-            source: ThemeSource::Embedded,
-        },
-        palette: Palette::MOINSTECH,
-        ansi: Ansi {
-            colors: [Rgba::TRANSPARENT; 16],
-        },
-        color: Colors::zeroed(),
-        radius: Radii {
-            panel: Radius::Px(19.0),
-            control: Radius::Px(12.0),
-            pill: Radius::Capsule,
-            tile: Radius::Px(16.0),
-            card: Radius::Px(16.0),
-            row: Radius::Px(12.0),
-            entry: Radius::Px(10.0),
-        },
-        space: Spacing {
-            panel_padding: 14.0,
-            control_padding: Padding { v: 4.0, h: 8.0 },
-            chip_padding: Padding { v: 2.0, h: 10.0 },
-            tile_padding: Padding { v: 8.0, h: 10.0 },
-            tile_expand_padding: Padding { v: 4.0, h: 10.0 },
-            card_padding: Padding { v: 10.0, h: 12.0 },
-            media_button_padding: Padding { v: 4.0, h: 12.0 },
-            row_padding: Padding { v: 6.0, h: 8.0 },
-        },
-        size: Sizes {
-            tile_min_height: 56.0,
-            tile_icon: 32.0,
-            slider_track: 8.0,
-            slider_knob: 16.0,
-            icon_button: 28.0,
-            separator: 1.0,
-            switch_knob: 18.0,
-            scrollbar: 4.0,
-        },
-        typography: Typography {
-            family: "FiraCode Nerd Font".to_owned(),
-            fallback: vec!["monospace".to_owned()],
-            size_body: 13.0,
-            size_title: 15.0,
-            weight_title: FontWeight::Bold,
-            size_caption: 12.0,
-            size_small: 11.0,
-            weight_strong: FontWeight::Bold,
-            size_icon: 18.0,
-            size_icon_button: 16.0,
-        },
-        border: Borders {
-            panel: 1.0,
-            hover_ring: 1.0,
-            focus: 2.0,
-            slider_knob: 2.0,
-            entry: 1.0,
-        },
-        opacity: Opacities { unavailable: 0.5 },
-        shadow: Shadows {
-            panel: ShadowParams::NONE,
-        },
-        motion: Motion {
-            state_change_ms: 0,
-            page_ms: 160,
-            page_kind: PageKind::Slide,
-            open: MotionTiming::Spring {
-                duration: 0.45,
-                bounce: 0.0,
-            },
-            close: MotionTiming::Spring {
-                duration: 0.30,
-                bounce: 0.0,
-            },
-            reduced: ReducedMotion {
-                page_kind: PageKind::None,
-                open: MotionTiming::Ms(0),
-                close: MotionTiming::Ms(0),
-            },
-        },
-        glass: GlassSet {
-            bar: gp,
-            pill: gp,
-            panel: gp,
-            tile: gp,
-            popup: gp,
-            tooltip: gp,
-            osd: gp,
-            knob: gp,
-        },
-        icon: Icons {
-            theme: "moinstech".to_owned(),
-            size: 18.0,
-        },
-    }
 }

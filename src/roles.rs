@@ -1,7 +1,8 @@
 //! Role vocabularies (`SurfaceRole` and `GlassRole`) and the [`crate::roles!`] macro.
 
 /// Declares a closed role enum with `ALL`, `name()`, `from_name()`, `Display`,
-/// `FromStr`, `Serialize`, `Deserialize` and `impl ouro_config::KeyEnum`.
+/// `FromStr`, `Serialize`, `Deserialize`, `impl ouro_config::KeyEnum`,
+/// `impl ouro_config::NonSecret`, and (with feature `schema`) `JsonSchema`.
 ///
 /// ```
 /// use ouro_config::KeyEnum;
@@ -87,6 +88,8 @@ macro_rules! roles {
             }
         }
 
+        impl $crate::__private::NonSecret for $name {}
+
         impl $crate::__private::serde::Serialize for $name {
             fn serialize<S: $crate::__private::serde::Serializer>(
                 &self,
@@ -111,7 +114,42 @@ macro_rules! roles {
                 })
             }
         }
+
+        $crate::__roles_schema!($name { $($str_name),+ });
     };
+}
+
+#[doc(hidden)]
+#[cfg(feature = "schema")]
+#[macro_export]
+macro_rules! __roles_schema {
+    ($name:ident { $($str_name:literal),+ }) => {
+        impl $crate::__private::schemars::JsonSchema for $name {
+            fn schema_name() -> std::borrow::Cow<'static, str> {
+                std::borrow::Cow::Borrowed(stringify!($name))
+            }
+
+            fn schema_id() -> std::borrow::Cow<'static, str> {
+                std::borrow::Cow::Borrowed(concat!(module_path!(), "::", stringify!($name)))
+            }
+
+            fn json_schema(
+                _generator: &mut $crate::__private::schemars::SchemaGenerator,
+            ) -> $crate::__private::schemars::Schema {
+                $crate::__private::schemars::json_schema!({
+                    "type": "string",
+                    "enum": [$($str_name),+]
+                })
+            }
+        }
+    };
+}
+
+#[doc(hidden)]
+#[cfg(not(feature = "schema"))]
+#[macro_export]
+macro_rules! __roles_schema {
+    ($name:ident { $($str_name:literal),+ }) => {};
 }
 
 roles! {

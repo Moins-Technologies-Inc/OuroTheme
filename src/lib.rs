@@ -1,19 +1,24 @@
 #![forbid(unsafe_code)]
 #![doc(test(attr(forbid(unsafe_code))))]
 
-//! Design tokens, roles, glass materials, colour maths and embedded MoinsTech
-//! theme data for OuroCore (`CORE-004`).
+//! Design tokens, roles, glass materials, colour maths, config-backed hot reload
+//! and embedded MoinsTech theme data for OuroCore (`CORE-004`).
 
 #[cfg(not(all(target_os = "linux", target_arch = "x86_64")))]
 compile_error!("ouro-theme targets x86_64-unknown-linux-gnu only");
 
 pub mod appearance;
 pub mod color;
+pub mod config;
+mod contrast;
 pub mod error;
+mod fallback;
 pub(crate) mod fingerprint;
 pub mod glass;
+mod migrate;
 pub mod roles;
 mod scales;
+pub mod store;
 mod theme_dump;
 pub mod theme_file;
 mod theme_parse;
@@ -21,7 +26,9 @@ pub mod tokens;
 
 #[doc(hidden)]
 pub mod __private {
-    pub use ouro_config::KeyEnum;
+    #[cfg(feature = "schema")]
+    pub use ouro_config::__private::schemars;
+    pub use ouro_config::{KeyEnum, NonSecret};
     pub use serde;
 
     #[must_use]
@@ -41,14 +48,17 @@ pub mod __private {
 
 pub use appearance::{ColorScheme, Contrast, SystemAppearance};
 pub use color::Rgba;
+pub use config::{CssDialect, ThemeConfig, ThemeExportConfig, ThemeModeConfig, ThemeOverrides};
+pub use contrast::{ContrastCheckMode, ContrastReport};
 pub use error::{ColorError, SourceLocation, ThemeError, ThemeWarning, UnknownRole, WarningKind};
 pub use glass::{
     BaseMaterial, DepthRule, GlassParams, GlassSet, Radius, ShadowParams, Tone, ToneRef,
 };
 pub use roles::{GlassRole, SurfaceRole};
+pub use store::{ThemeInfo, ThemeReload, ThemeStore, ThemeStoreStats};
 pub use theme_file::{
-    ContrastCheckMode, ContrastReport, LoadOutcome, MOINSTECH_TOML, dump_resolved_toml,
-    load_toml_str, load_toml_with_override, moinstech,
+    LoadOutcome, MOINSTECH_TOML, ResolveOptions, dump_resolved_toml, load_toml_str,
+    load_toml_with_options, load_toml_with_override, moinstech,
 };
 pub use tokens::{
     Ansi, Borders, ColorToken, Colors, ColorsSource, ContrastSpec, ContrastTarget, FontWeight,

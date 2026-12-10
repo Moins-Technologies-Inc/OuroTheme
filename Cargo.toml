@@ -15,9 +15,11 @@ path = "src/lib.rs"
 default = []
 # Capture backtrace and span trace in release builds too.
 error-trace = ["ouro-runtime/error-trace"]
+# Generate JSON Schema (Draft 2020-12) for ThemeConfig and role enums.
+schema = ["ouro-config/schema"]
 
 [dependencies]
-ouro-config = { git = "ssh://git@github.com/Moins-Technologies-Inc/OuroConfig.git", rev = "87a79ef84fb6eb4e5bc16a6b6fe70d5a16c241ae", default-features = false, features = ["store"] }
+ouro-config = { git = "ssh://git@github.com/Moins-Technologies-Inc/OuroConfig.git", rev = "3b54bbd4fa72fff922ba04aec049784c0861483d", default-features = false, features = ["store", "watch"] }
 ouro-runtime = { git = "ssh://git@github.com/Moins-Technologies-Inc/OuroRuntime.git", rev = "bfa735f5829b98c33913422fb27a5eb94fcd8e5f", default-features = false }
 serde = { version = "1.0.228", default-features = false, features = ["std", "derive"] }
 thiserror = { version = "2.0.21", default-features = false, features = ["std"] }
