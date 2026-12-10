@@ -252,6 +252,10 @@ pub enum WarningKind {
     ThemeUnreadable,
     /// Theme file failed to parse or validate (theme rejected).
     ParseFailed,
+    /// CSS export target exists without the generated header and was not overwritten (owner D5).
+    ForeignExportTarget,
+    /// CSS export failed to write to disk (theme keeps running; retried on next change).
+    ExportFailed,
 }
 
 /// Non-fatal diagnostic emitted during theme resolution or validation.

@@ -53,6 +53,24 @@ pub enum CssDialect {
     Gtk3,
 }
 
+impl CssDialect {
+    /// Stable lowercase dialect identifier (`"gtk4"` or `"gtk3"`).
+    ///
+    /// ```
+    /// use ouro_theme::CssDialect;
+    ///
+    /// assert_eq!(CssDialect::Gtk4.name(), "gtk4");
+    /// assert_eq!(CssDialect::Gtk3.name(), "gtk3");
+    /// ```
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Gtk4 => "gtk4",
+            Self::Gtk3 => "gtk3",
+        }
+    }
+}
+
 ouro_config::non_secret_type!(ThemeModeConfig, ContrastCheckMode, CssDialect);
 
 ouro_config::section_type! {

@@ -12,6 +12,7 @@ pub mod color;
 pub mod config;
 mod contrast;
 pub mod error;
+pub mod export;
 mod fallback;
 pub(crate) mod fingerprint;
 pub mod glass;
@@ -51,6 +52,11 @@ pub use color::Rgba;
 pub use config::{CssDialect, ThemeConfig, ThemeExportConfig, ThemeModeConfig, ThemeOverrides};
 pub use contrast::{ContrastCheckMode, ContrastReport};
 pub use error::{ColorError, SourceLocation, ThemeError, ThemeWarning, UnknownRole, WarningKind};
+pub use export::{
+    ExportAlert, ExportError, ExportOutcome, GENERATED_HEADER_PREFIX, GENERATED_HEADER_SUFFIX,
+    GeneratedHeader, ansi, export_css_file, format_generated_header, parse_generated_header,
+    terminal_rgb, write_css,
+};
 pub use glass::{
     BaseMaterial, DepthRule, GlassParams, GlassSet, Radius, ShadowParams, Tone, ToneRef,
 };
