@@ -8,12 +8,14 @@
 compile_error!("ouro-theme targets x86_64-unknown-linux-gnu only");
 
 pub mod appearance;
+pub mod cli;
 pub mod color;
 pub mod config;
 mod contrast;
 pub mod error;
 pub mod export;
 mod fallback;
+mod file_read;
 pub(crate) mod fingerprint;
 pub mod glass;
 mod migrate;

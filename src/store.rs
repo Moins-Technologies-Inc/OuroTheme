@@ -6,6 +6,7 @@ use crate::appearance::SystemAppearance;
 use crate::config::{CssDialect, ThemeConfig, ThemeModeConfig};
 use crate::error::{SourceLocation, ThemeError, ThemeWarning, WarningKind};
 use crate::export::{ExportAlert, ExportOutcome, export_css_file};
+use crate::file_read::read_theme_document;
 use crate::theme_file::{
     MOINSTECH_TOML, ResolveOptions, load_spanned_document, load_toml_with_options, moinstech,
 };
@@ -18,9 +19,6 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Instant;
 use toml_edit::Item;
-
-/// Maximum theme file size accepted by `ouro_config::toml::parse_file` (1 MiB).
-const MAX_THEME_FILE_BYTES: u64 = 1024 * 1024;
 
 /// Result of calling [`ThemeStore::reload`].
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -343,7 +341,6 @@ impl ThemeStore {
     #[must_use]
     pub fn list(&self) -> Vec<ThemeInfo> {
         let mut by_name: BTreeMap<String, ThemeInfo> = BTreeMap::new();
-        let mut buf = Vec::new();
 
         for dir in &self.search_dirs {
             let Ok(entries) = std::fs::read_dir(dir) else {
@@ -363,7 +360,7 @@ impl ThemeStore {
                 if by_name.contains_key(stem) {
                     continue;
                 }
-                match ouro_config::toml::parse_file(&path, MAX_THEME_FILE_BYTES, &mut buf) {
+                match read_theme_document(&path) {
                     Ok(doc) => {
                         let theme_tbl = doc.get("theme").and_then(Item::as_table);
                         let name = theme_tbl
@@ -414,7 +411,7 @@ impl ThemeStore {
     }
 }
 
-fn read_theme_config(cfg: &Store) -> Result<Arc<ThemeConfig>, ThemeError> {
+pub(crate) fn read_theme_config(cfg: &Store) -> Result<Arc<ThemeConfig>, ThemeError> {
     cfg.get::<ThemeConfig>()
         .map_err(|source| ThemeError::Config {
             source: Box::new(source),
@@ -439,8 +436,7 @@ fn load_candidate(
     };
 
     if let Some(path) = find_theme_file(search_dirs, name) {
-        let mut buf = Vec::new();
-        let doc = match ouro_config::toml::parse_file(&path, MAX_THEME_FILE_BYTES, &mut buf) {
+        let doc = match read_theme_document(&path) {
             Ok(d) => d,
             Err(err) => {
                 let warning = warning_from_toml_file_error(&path, &err);
@@ -500,7 +496,7 @@ fn load_candidate(
     }])
 }
 
-fn find_theme_file(search_dirs: &[PathBuf], name: &str) -> Option<PathBuf> {
+pub(crate) fn find_theme_file(search_dirs: &[PathBuf], name: &str) -> Option<PathBuf> {
     if name.is_empty() || name.contains('/') || name.contains('\\') || name.contains("..") {
         return None;
     }
@@ -518,7 +514,7 @@ fn find_theme_file(search_dirs: &[PathBuf], name: &str) -> Option<PathBuf> {
     None
 }
 
-fn warning_from_toml_file_error(path: &Path, err: &TomlFileError) -> ThemeWarning {
+pub(crate) fn warning_from_toml_file_error(path: &Path, err: &TomlFileError) -> ThemeWarning {
     match err {
         TomlFileError::Parse {
             line, col, kind, ..
@@ -548,7 +544,7 @@ fn warning_from_toml_file_error(path: &Path, err: &TomlFileError) -> ThemeWarnin
     }
 }
 
-fn warning_from_theme_error(path: Option<&Path>, err: &ThemeError) -> ThemeWarning {
+pub(crate) fn warning_from_theme_error(path: Option<&Path>, err: &ThemeError) -> ThemeWarning {
     let location = err.location();
     let token = err.token().unwrap_or("theme").to_owned();
     let kind = match err {
@@ -596,7 +592,7 @@ fn parse_modes_header(theme_tbl: Option<&toml_edit::Table>) -> Vec<ThemeMode> {
     modes
 }
 
-fn default_search_dirs() -> Vec<PathBuf> {
+pub(crate) fn default_search_dirs() -> Vec<PathBuf> {
     let mut dirs = Vec::new();
     let get = |name: &str| std::env::var_os(name).filter(|v| !v.is_empty());
     let absolute = |v: OsString| Some(PathBuf::from(v)).filter(|p| p.is_absolute());
