@@ -15,14 +15,13 @@
 use crate::config::CssDialect;
 use crate::error::{ThemeWarning, WarningKind};
 use crate::export::css::{parse_generated_header, write_css};
+use crate::file_read::{ReadError, read_regular_at};
 use crate::tokens::Theme;
 use ouro_config::fs::{
-    Dir, Expect, FsError, FsOps, Mode, ModeSpec, OFlags, RealFs, ResolveFlags, WriteOpts,
-    atomic_replace, fingerprint,
+    Dir, Expect, FsError, FsOps, ModeSpec, RealFs, WriteOpts, atomic_replace, fingerprint,
 };
 use ouro_runtime::error::Trace;
 use std::ffi::CString;
-use std::os::fd::AsFd;
 use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -400,47 +399,28 @@ fn read_existing_nofollow(
     c_name: &CString,
     path: &Path,
 ) -> Result<(Vec<u8>, ouro_config::fs::Fingerprint), ExportError> {
-    let open_flags =
-        OFlags::RDONLY | OFlags::NOFOLLOW | OFlags::NONBLOCK | OFlags::NOCTTY | OFlags::CLOEXEC;
-    let resolve_flags =
-        ResolveFlags::BENEATH | ResolveFlags::NO_SYMLINKS | ResolveFlags::NO_MAGICLINKS;
-    let fd = RealFs
-        .openat2(
-            dir.as_fd(),
-            c_name,
-            open_flags,
-            Mode::empty(),
-            resolve_flags,
-        )
-        .map_err(|err| {
-            if err.raw_os_error() == Some(40) {
-                // ELOOP on Linux x86_64: target turned into a symlink.
+    let (bytes, stat) =
+        read_regular_at(dir, c_name, MAX_EXPORT_READ_BYTES).map_err(|error| match error {
+            ReadError::NotRegular => ExportError::NotRegularFile {
+                path: path.to_path_buf(),
+                trace: Trace::capture(),
+            },
+            ReadError::Io(source) if source.raw_os_error() == Some(40) => {
                 ExportError::SymlinkRefused {
                     path: path.to_path_buf(),
                     trace: Trace::capture(),
                 }
-            } else {
-                ExportError::Io {
-                    path: path.to_path_buf(),
-                    source: err,
-                    trace: Trace::capture(),
-                }
             }
-        })?;
-    let stat = RealFs.fstat(fd.as_fd()).map_err(|source| ExportError::Io {
-        path: path.to_path_buf(),
-        source,
-        trace: Trace::capture(),
-    })?;
-    check_regular_mode(stat.st_mode, path)?;
-
-    let mut bytes = Vec::new();
-    RealFs
-        .read_to_end(fd.as_fd(), &mut bytes, MAX_EXPORT_READ_BYTES)
-        .map_err(|source| ExportError::Io {
-            path: path.to_path_buf(),
-            source,
-            trace: Trace::capture(),
+            ReadError::Io(source) => ExportError::Io {
+                path: path.to_path_buf(),
+                source,
+                trace: Trace::capture(),
+            },
+            ReadError::TooLarge { .. } => ExportError::Io {
+                path: path.to_path_buf(),
+                source: std::io::Error::from(std::io::ErrorKind::FileTooLarge),
+                trace: Trace::capture(),
+            },
         })?;
     let fp = fingerprint(&stat, &bytes);
     Ok((bytes, fp))
