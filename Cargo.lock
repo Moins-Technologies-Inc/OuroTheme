@@ -156,6 +156,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "dyn-clone"
+version = "1.0.20"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d0881ea181b1df73ff77ffaaf9c7544ecc11e82fba9b5f27b262a3c73a332555"
+
+[[package]]
 name = "equivalent"
 version = "1.0.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -243,6 +249,12 @@ dependencies = [
  "equivalent",
  "hashbrown",
 ]
+
+[[package]]
+name = "itoa"
+version = "1.0.19"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3bd1574e617a9a6c1f8f8181bd7e841e1f20e4277607ef28945765188d6284d4"
 
 [[package]]
 name = "lazy_static"
@@ -405,10 +417,12 @@ checksum = "9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50"
 [[package]]
 name = "ouro-config"
 version = "0.1.0"
-source = "git+ssh://git@github.com/Moins-Technologies-Inc/OuroConfig.git?rev=56af027ce2600c2c10515a8d03f1884b21b2b2ac#56af027ce2600c2c10515a8d03f1884b21b2b2ac"
+source = "git+ssh://git@github.com/Moins-Technologies-Inc/OuroConfig.git?rev=3b54bbd4fa72fff922ba04aec049784c0861483d#3b54bbd4fa72fff922ba04aec049784c0861483d"
 dependencies = [
  "rustix",
+ "schemars",
  "serde",
+ "serde_json",
  "sha2",
  "thiserror",
  "toml_edit",
@@ -418,7 +432,7 @@ dependencies = [
 [[package]]
 name = "ouro-config"
 version = "0.1.0"
-source = "git+ssh://git@github.com/Moins-Technologies-Inc/OuroConfig.git?rev=87a79ef84fb6eb4e5bc16a6b6fe70d5a16c241ae#87a79ef84fb6eb4e5bc16a6b6fe70d5a16c241ae"
+source = "git+ssh://git@github.com/Moins-Technologies-Inc/OuroConfig.git?rev=56af027ce2600c2c10515a8d03f1884b21b2b2ac#56af027ce2600c2c10515a8d03f1884b21b2b2ac"
 dependencies = [
  "rustix",
  "serde",
@@ -451,7 +465,7 @@ name = "ouro-theme"
 version = "0.1.0"
 dependencies = [
  "liquid-rust",
- "ouro-config 0.1.0 (git+ssh://git@github.com/Moins-Technologies-Inc/OuroConfig.git?rev=87a79ef84fb6eb4e5bc16a6b6fe70d5a16c241ae)",
+ "ouro-config 0.1.0 (git+ssh://git@github.com/Moins-Technologies-Inc/OuroConfig.git?rev=3b54bbd4fa72fff922ba04aec049784c0861483d)",
  "ouro-runtime",
  "proptest",
  "serde",
@@ -591,6 +605,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "ref-cast"
+version = "1.0.27"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7e440fb4e4b4147295338efb76001ab9e4efc0e5839df2c47fc5ac2381d365c3"
+dependencies = [
+ "ref-cast-impl",
+]
+
+[[package]]
+name = "ref-cast-impl"
+version = "1.0.27"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "92ecd8964f8453721699a1ed72037b0db49ce2f5a5138486ee89bed6f67cdf3a"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 3.0.10",
+]
+
+[[package]]
 name = "regex-syntax"
 version = "0.8.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -619,6 +653,31 @@ dependencies = [
  "libc",
  "linux-raw-sys",
  "windows-sys",
+]
+
+[[package]]
+name = "schemars"
+version = "1.2.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ab508826f74a77ca9d5aba6ff19b522583ee3eaf28a19384ff3d0e5835fadf6e"
+dependencies = [
+ "dyn-clone",
+ "ref-cast",
+ "schemars_derive",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "schemars_derive"
+version = "1.2.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e1c3a92094fa7d61aa124645844facb6b554dfc797136d0f5fd1f890e2bffc69"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "serde_derive_internals",
+ "syn 3.0.10",
 ]
 
 [[package]]
@@ -655,6 +714,30 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 3.0.10",
+]
+
+[[package]]
+name = "serde_derive_internals"
+version = "0.30.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f852137cce035d6a4df67ccce505ff6b3e9fd3a10e3e52b24dc71e650bb1a9bd"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 3.0.10",
+]
+
+[[package]]
+name = "serde_json"
+version = "1.0.154"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e7e9cc8b1b85264074fbcc02a88680c4096b1e47df8f739dceb03bf482f04bd6"
+dependencies = [
+ "itoa",
+ "memchr",
+ "serde",
+ "serde_core",
+ "zmij",
 ]
 
 [[package]]
@@ -1073,3 +1156,9 @@ dependencies = [
  "quote",
  "syn 2.0.119",
 ]
+
+[[package]]
+name = "zmij"
+version = "1.0.23"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "29666d0abbfad1e3dc4dcf6144730dd3a3ab225bbbdac83319345b1b44ccfc1b"
