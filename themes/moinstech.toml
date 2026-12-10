@@ -1,0 +1,280 @@
+# MoinsTech 2026 — built-in default theme for OuroCore (format version 2).
+# Panel and bar fallbacks are ink / 0.90 (#171918E6) per owner decisions E17/E38.
+
+[theme]
+name = "moinstech"
+display_name = "MoinsTech 2026"
+version = 2
+modes = ["dark"]
+
+[palette]
+ink = "#171918"
+canvas = "#FAF9F6"
+secondary = "#505450"
+divider = "#D9DAD4"
+accent = "#FFDD00"
+accent_hover = "#FFE84D"
+warning = "#FFC24D"
+danger = "#FF9E9E"
+surface = "#211F1B"
+raised = "#33312D"
+shadow = "#000000"
+
+[ansi]
+color0 = "ink"
+color1 = "#E78284"
+color2 = "#8FD694"
+color3 = "#FFD479"
+color4 = "#8CB4E8"
+color5 = "#C8A4D4"
+color6 = "#80CBC4"
+color7 = "divider"
+color8 = "divider"
+color9 = "#FF6B63"
+color10 = "#A9E5AD"
+color11 = "#FFE09E"
+color12 = "#A8CCF0"
+color13 = "#DFC2E8"
+color14 = "#9ED9D1"
+color15 = "canvas"
+
+[color]
+text = "canvas"
+text_muted = "canvas / 0.62"
+text_on_accent = "ink"
+bar_text = "canvas"
+bar_text_muted = "canvas / 0.62"
+status = "accent"
+badge = "accent"
+panel = "ink / 0.90"
+panel_border = "divider / 0.18"
+hover = "canvas / 0.14"
+hover_ring = "divider / 0.22"
+pressed = "canvas / 0.22"
+chip = "raised"
+chip_active = "accent"
+tile = "raised"
+tile_icon = "surface"
+tile_active = "accent"
+tile_icon_on_accent = "ink / 0.12"
+hover_on_accent = "ink / 0.10"
+hover_ring_on_accent = "ink / 0.22"
+card = "surface"
+focus_ring = "accent"
+slider_track = "raised"
+slider_fill = "canvas"
+slider_fill_muted = "canvas / 0.3"
+slider_knob = "canvas"
+slider_knob_border = "ink"
+slider_knob_hover = "accent"
+toggle_on = "accent"
+row_current = "accent / 0.16"
+row_current_ring = "accent / 0.5"
+separator = "divider / 0.15"
+entry = "raised"
+entry_border = "divider"
+entry_border_focus = "accent"
+button_accent = "accent"
+button_accent_hover = "accent_hover"
+switch_track = "raised"
+switch_track_on = "accent"
+switch_knob = "canvas"
+switch_knob_on = "ink"
+scrollbar = "canvas / 0.25"
+
+[radius]
+panel = 19
+control = 12
+pill = "capsule"
+tile = 16
+card = 16
+row = 12
+entry = 10
+
+[space]
+panel_padding = 14
+control_padding = { v = 4, h = 8 }
+chip_padding = { v = 2, h = 10 }
+tile_padding = { v = 8, h = 10 }
+tile_expand_padding = { v = 4, h = 10 }
+card_padding = { v = 10, h = 12 }
+media_button_padding = { v = 4, h = 12 }
+row_padding = { v = 6, h = 8 }
+
+[size]
+tile_min_height = 56
+tile_icon = 32
+slider_track = 8
+slider_knob = 16
+icon_button = 28
+separator = 1
+switch_knob = 18
+scrollbar = 4
+
+[type]
+family = "FiraCode Nerd Font"
+fallback = ["monospace"]
+size_body = 13
+size_title = 15
+weight_title = "bold"
+size_caption = 12
+size_small = 11
+weight_strong = "bold"
+size_icon = 18
+size_icon_button = 16
+
+[border]
+panel = 1
+hover_ring = 1
+focus = 2
+slider_knob = 2
+entry = 1
+
+[opacity]
+unavailable = 0.5
+
+[shadow]
+panel = "none"
+
+[motion]
+state_change_ms = 0
+page_ms = 160
+page_kind = "slide"
+open = { spring = 0.45, bounce = 0.0 }
+close = { spring = 0.30, bounce = 0.0 }
+reduced = { page_kind = "none", open = { ms = 0 }, close = { ms = 0 } }
+
+[icon]
+theme = "moinstech"
+size = 18
+
+[glass.bar]
+base = "regular"
+refraction = 0.35
+depth = { divide = 3.0, min = 4.0, max = 14.0 }
+dispersion = 0.04
+specular = 0.18
+rim = 0.08
+rim_shade = 0.0
+edge = 0.08
+shadow = "none"
+light_tone = "base.dark"
+adaptive = false
+tint = "ink / 0.55"
+radius = 19
+fallback = "ink / 0.90"
+
+[glass.pill]
+base = "regular"
+refraction = 0.2
+depth = { divide = 4.0, min = 3.0, max = 8.0 }
+dispersion = 0.0
+frost = 8.0
+specular = 0.12
+rim = 0.06
+rim_shade = 0.0
+edge = 0.05
+shadow = "none"
+light_tone = "base.dark"
+adaptive = false
+tint = "#3D403E8C"
+radius = "capsule"
+fallback = "raised"
+
+[glass.panel]
+base = "regular"
+refraction = 0.35
+depth = { divide = 3.0, min = 4.0, max = 14.0 }
+dispersion = 0.04
+specular = 0.18
+rim = 0.08
+rim_shade = 0.0
+edge = 0.08
+shadow = "none"
+light_tone = "base.dark"
+adaptive = false
+tint = "ink / 0.55"
+radius = 19
+fallback = "ink / 0.90"
+
+[glass.tile]
+base = "regular"
+refraction = 0.2
+depth = { divide = 4.0, min = 3.0, max = 8.0 }
+dispersion = 0.0
+frost = 8.0
+specular = 0.12
+rim = 0.06
+rim_shade = 0.0
+edge = 0.05
+shadow = "none"
+light_tone = "base.dark"
+adaptive = false
+tint = "#3D403E8C"
+radius = 16
+fallback = "raised"
+
+[glass.popup]
+base = "regular"
+refraction = 0.35
+depth = { divide = 3.0, min = 4.0, max = 14.0 }
+dispersion = 0.04
+specular = 0.18
+rim = 0.08
+rim_shade = 0.0
+edge = 0.08
+shadow = "none"
+light_tone = "base.dark"
+adaptive = false
+tint = "ink / 0.55"
+radius = 12
+fallback = "ink / 0.90"
+
+[glass.tooltip]
+base = "regular"
+refraction = 0.35
+depth = { divide = 3.0, min = 4.0, max = 14.0 }
+dispersion = 0.04
+specular = 0.18
+rim = 0.08
+rim_shade = 0.0
+edge = 0.08
+shadow = "none"
+light_tone = "base.dark"
+adaptive = false
+tint = "ink / 0.55"
+radius = 12
+fallback = "ink / 0.90"
+
+[glass.osd]
+base = "regular"
+refraction = 0.35
+depth = { divide = 3.0, min = 4.0, max = 14.0 }
+dispersion = 0.04
+specular = 0.18
+rim = 0.08
+rim_shade = 0.0
+edge = 0.08
+shadow = "none"
+light_tone = "base.dark"
+adaptive = false
+tint = "ink / 0.55"
+radius = 12
+fallback = "ink / 0.90"
+
+[glass.knob]
+base = "regular"
+refraction = 0.2
+depth = { divide = 4.0, min = 3.0, max = 8.0 }
+dispersion = 0.0
+frost = 8.0
+specular = 0.12
+rim = 0.06
+rim_shade = 0.0
+edge = 0.05
+shadow = "none"
+light_tone = "base.dark"
+adaptive = false
+tint = "#3D403E8C"
+radius = "capsule"
+fallback = "canvas"

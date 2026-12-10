@@ -1,0 +1,69 @@
+# Checked-in inventory of the 58 distinct colour values from grassfield-trial
+# (CORE-004 acceptance 1b). Format: <literal> | <category> | <target_or_reason>
+# Categories: palette, palette_alpha, ansi, excluded
+
+# --- Palette solid (9) ---
+#171918 | palette | ink
+#FAF9F6 | palette | canvas
+#505450 | palette | secondary
+#D9DAD4 | palette | divider
+#FFDD00 | palette | accent
+#FFC24D | palette | warning
+#FF9E9E | palette | danger
+#211F1B | palette | surface
+#33312D | palette | raised
+
+# --- Palette with alpha (27) ---
+rgba(250, 249, 246, 0.06) | palette_alpha | canvas / 0.06
+rgba(250, 249, 246, 0.07) | palette_alpha | canvas / 0.07
+rgba(250, 249, 246, 0.08) | palette_alpha | canvas / 0.08
+rgba(250, 249, 246, 0.14) | palette_alpha | canvas / 0.14
+rgba(217, 218, 212, 0.10) | palette_alpha | divider / 0.10
+rgba(217, 218, 212, 0.16) | palette_alpha | divider / 0.16
+rgba(217, 218, 212, 0.18) | palette_alpha | divider / 0.18
+rgba(217, 218, 212, 0.20) | palette_alpha | divider / 0.20
+rgba(217, 218, 212, 0.22) | palette_alpha | divider / 0.22
+rgba(217, 218, 212, 0.24) | palette_alpha | divider / 0.24
+rgba(217, 218, 212, 0.26) | palette_alpha | divider / 0.26
+rgba(217, 218, 212, 0.28) | palette_alpha | divider / 0.28
+rgba(217, 218, 212, 0.30) | palette_alpha | divider / 0.30
+rgba(217, 218, 212, 0.45) | palette_alpha | divider / 0.45
+rgba(217, 218, 212, 0.55) | palette_alpha | divider / 0.55
+rgba(217, 218, 212, 0.72) | palette_alpha | divider / 0.72
+rgba(23, 25, 24, 0.78) | palette_alpha | ink / 0.78
+rgba(23, 25, 24, 0.90) | palette_alpha | ink / 0.90
+rgba(23, 25, 24, 0.93) | palette_alpha | ink / 0.93
+rgba(255, 221, 0, 0.28) | palette_alpha | accent / 0.28
+rgba(255, 221, 0, 0.88) | palette_alpha | accent / 0.88
+rgba(255, 194, 77, 0.92) | palette_alpha | warning / 0.92
+rgba(33, 31, 27, 0.97) | palette_alpha | surface / 0.97
+rgba(0, 0, 0, 0.30) | palette_alpha | shadow / 0.30
+rgba(0, 0, 0, 0.35) | palette_alpha | shadow / 0.35
+rgba(0, 0, 0, 0.40) | palette_alpha | shadow / 0.40
+rgba(0, 0, 0, 0.45) | palette_alpha | shadow / 0.45
+
+# --- ANSI table (12) ---
+#E78284 | ansi | color1
+#8FD694 | ansi | color2
+#FFD479 | ansi | color3
+#8CB4E8 | ansi | color4
+#C8A4D4 | ansi | color5
+#80CBC4 | ansi | color6
+#FF6B63 | ansi | color9
+#A9E5AD | ansi | color10
+#FFE09E | ansi | color11
+#A8CCF0 | ansi | color12
+#DFC2E8 | ansi | color13
+#9ED9D1 | ansi | color14
+
+# --- Documented exclusions (10) ---
+#FFFFFF | excluded | waybar/laptop.css canonical baseline (L6-98)
+#FFDD99 | excluded | waybar/laptop.css canonical baseline (L6-98)
+#FFAAAA | excluded | waybar/laptop.css canonical baseline (L6-98)
+rgba(255, 255, 255, 0.07) | excluded | waybar/laptop.css canonical baseline (L6-98)
+rgba(255, 255, 255, 0.16) | excluded | waybar/laptop.css canonical baseline (L6-98)
+rgba(255, 255, 255, 0.20) | excluded | waybar/laptop.css canonical baseline (L6-98)
+rgba(255, 255, 255, 0.26) | excluded | waybar/laptop.css canonical baseline (L6-98)
+rgba(255, 255, 255, 0.55) | excluded | waybar/laptop.css canonical baseline (L6-98)
+#3D3B36 | excluded | kitty/bluetooth-theme.conf kitty-only variant ramp
+#8A8A84 | excluded | kitty/bluetooth-theme.conf kitty-only variant ramp

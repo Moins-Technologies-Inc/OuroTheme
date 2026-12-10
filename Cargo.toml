@@ -1,0 +1,49 @@
+[package]
+name = "ouro-theme"
+version = "0.1.0"
+description = "Design tokens, roles, glass materials and themes as data for OuroCore"
+edition = "2024"
+rust-version = "1.100"
+license = "LicenseRef-FCL-1.0"
+publish = false
+
+[lib]
+name = "ouro_theme"
+path = "src/lib.rs"
+
+[features]
+default = []
+# Capture backtrace and span trace in release builds too.
+error-trace = ["ouro-runtime/error-trace"]
+
+[dependencies]
+ouro-config = { git = "ssh://git@github.com/Moins-Technologies-Inc/OuroConfig.git", rev = "87a79ef84fb6eb4e5bc16a6b6fe70d5a16c241ae", default-features = false, features = ["store"] }
+ouro-runtime = { git = "ssh://git@github.com/Moins-Technologies-Inc/OuroRuntime.git", rev = "bfa735f5829b98c33913422fb27a5eb94fcd8e5f", default-features = false }
+serde = { version = "1.0.228", default-features = false, features = ["std", "derive"] }
+thiserror = { version = "2.0.21", default-features = false, features = ["std"] }
+toml_edit = { version = "0.25.19", default-features = false, features = ["parse", "display", "serde"] }
+tracing = { version = "0.1.44", default-features = false, features = ["std"] }
+
+[dev-dependencies]
+liquid-rust = { version = "=0.2.6", default-features = false }
+proptest = { version = "1.11", default-features = false, features = ["std"] }
+
+[lints.rust]
+unsafe_code = "forbid"
+missing_docs = "deny"
+unused_must_use = "deny"
+
+[lints.clippy]
+all = { level = "deny", priority = -1 }
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+todo = "deny"
+dbg_macro = "deny"
+indexing_slicing = "deny"
+let_underscore_must_use = "deny"
+let_underscore_future = "deny"
+map_err_ignore = "deny"
+
+[lints.cargo]
+unused_dependencies = "deny"
