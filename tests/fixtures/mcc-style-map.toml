@@ -1,0 +1,545 @@
+# Mapping of all 108 declarations across 50 rules in tests/fixtures/mcc-style.css
+# (OuroControlCenter ea8cb3c, CORE-004 acceptance 1).
+
+[[decl]]
+selector = "window.mcc"
+property = "background"
+structural = "layer surface is always transparent"
+
+[[decl]]
+selector = ".mcc, .mcc *"
+property = "font-family"
+token = "type.family_with_fallback"
+
+[[decl]]
+selector = ".mcc, .mcc *"
+property = "font-size"
+token = "type.size_body"
+
+[[decl]]
+selector = ".mcc, .mcc *"
+property = "color"
+token = "color.text"
+
+[[decl]]
+selector = ".surface"
+property = "border-radius"
+token = "radius.panel"
+
+[[decl]]
+selector = ".surface"
+property = "border"
+tokens = ["border.panel", "color.panel_border"]
+
+[[decl]]
+selector = ".surface"
+property = "padding"
+token = "space.panel_padding"
+
+[[decl]]
+selector = ".surface-fallback, .glass-pending"
+property = "background"
+token = "color.panel"
+e38_alpha_override = 0.90
+
+[[decl]]
+selector = ".header-title"
+property = "font-weight"
+token = "type.weight_title"
+
+[[decl]]
+selector = ".header-title"
+property = "font-size"
+token = "type.size_title"
+
+[[decl]]
+selector = ".dim"
+property = "color"
+token = "color.text_muted"
+
+[[decl]]
+selector = ".status"
+property = "color"
+token = "color.status"
+
+[[decl]]
+selector = ".status"
+property = "font-size"
+token = "type.size_caption"
+
+[[decl]]
+selector = "button"
+property = "background"
+structural = "reset"
+
+[[decl]]
+selector = "button"
+property = "border"
+structural = "reset"
+
+[[decl]]
+selector = "button"
+property = "box-shadow"
+structural = "reset"
+
+[[decl]]
+selector = "button"
+property = "border-radius"
+token = "radius.control"
+
+[[decl]]
+selector = "button"
+property = "padding"
+token = "space.control_padding"
+
+[[decl]]
+selector = "button"
+property = "min-height"
+structural = "reset"
+
+[[decl]]
+selector = "button"
+property = "min-width"
+structural = "reset"
+
+[[decl]]
+selector = "button"
+property = "transition"
+token = "motion.state_change_ms"
+
+[[decl]]
+selector = "button:hover, .row:hover"
+property = "background"
+token = "color.hover"
+
+[[decl]]
+selector = "button:hover, .row:hover"
+property = "box-shadow"
+tokens = ["border.hover_ring", "color.hover_ring"]
+
+[[decl]]
+selector = "button:active"
+property = "background"
+token = "color.pressed"
+
+[[decl]]
+selector = ".pin-chip"
+property = "border-radius"
+token = "radius.pill"
+
+[[decl]]
+selector = ".pin-chip"
+property = "padding"
+token = "space.chip_padding"
+
+[[decl]]
+selector = ".pin-chip"
+property = "background"
+token = "color.chip"
+
+[[decl]]
+selector = ".pin-chip.pinned"
+property = "background"
+token = "color.chip_active"
+
+[[decl]]
+selector = ".pin-chip.pinned label"
+property = "color"
+token = "color.text_on_accent"
+
+[[decl]]
+selector = ".pin-chip.pinned label"
+property = "background"
+structural = "reset"
+
+[[decl]]
+selector = ".tile"
+property = "background"
+token = "color.tile"
+
+[[decl]]
+selector = ".tile"
+property = "border-radius"
+token = "radius.tile"
+
+[[decl]]
+selector = ".tile"
+property = "min-height"
+token = "size.tile_min_height"
+
+[[decl]]
+selector = ".tile > button"
+property = "border-radius"
+token = "radius.tile"
+
+[[decl]]
+selector = ".tile > button"
+property = "padding"
+token = "space.tile_padding"
+
+[[decl]]
+selector = ".tile .tile-icon"
+property = "font-size"
+token = "type.size_icon"
+
+[[decl]]
+selector = ".tile .tile-icon"
+property = "min-width"
+token = "size.tile_icon"
+
+[[decl]]
+selector = ".tile .tile-icon"
+property = "min-height"
+token = "size.tile_icon"
+
+[[decl]]
+selector = ".tile .tile-icon"
+property = "border-radius"
+token = "radius.pill"
+
+[[decl]]
+selector = ".tile .tile-icon"
+property = "background"
+token = "color.tile_icon"
+
+[[decl]]
+selector = ".tile .tile-title"
+property = "font-weight"
+token = "type.weight_strong"
+
+[[decl]]
+selector = ".tile .tile-sub"
+property = "font-size"
+token = "type.size_small"
+
+[[decl]]
+selector = ".tile .tile-sub"
+property = "color"
+token = "color.text_muted"
+
+[[decl]]
+selector = ".tile.active"
+property = "background"
+token = "color.tile_active"
+
+[[decl]]
+selector = ".tile.active, .tile.active *"
+property = "color"
+token = "color.text_on_accent"
+
+[[decl]]
+selector = ".tile.active .tile-icon"
+property = "background"
+token = "color.tile_icon_on_accent"
+
+[[decl]]
+selector = ".tile.active button:hover"
+property = "background"
+token = "color.hover_on_accent"
+
+[[decl]]
+selector = ".tile.active button:hover"
+property = "box-shadow"
+tokens = ["border.hover_ring", "color.hover_ring_on_accent"]
+
+[[decl]]
+selector = ".tile.unavailable"
+property = "opacity"
+token = "opacity.unavailable"
+
+[[decl]]
+selector = ".tile-expand"
+property = "padding"
+token = "space.tile_expand_padding"
+
+[[decl]]
+selector = ".card"
+property = "background"
+token = "color.card"
+
+[[decl]]
+selector = ".card"
+property = "border-radius"
+token = "radius.card"
+
+[[decl]]
+selector = ".card"
+property = "padding"
+token = "space.card_padding"
+
+[[decl]]
+selector = ".card.focused"
+property = "box-shadow"
+tokens = ["border.focus", "color.focus_ring"]
+
+[[decl]]
+selector = ".card-title"
+property = "font-weight"
+token = "type.weight_strong"
+
+[[decl]]
+selector = "scale trough"
+property = "min-height"
+token = "size.slider_track"
+
+[[decl]]
+selector = "scale trough"
+property = "border-radius"
+token = "radius.pill"
+
+[[decl]]
+selector = "scale trough"
+property = "background"
+token = "color.slider_track"
+
+[[decl]]
+selector = "scale trough"
+property = "border"
+structural = "reset"
+
+[[decl]]
+selector = "scale highlight"
+property = "background"
+token = "color.slider_fill"
+
+[[decl]]
+selector = "scale highlight"
+property = "border-radius"
+token = "radius.pill"
+
+[[decl]]
+selector = "scale slider"
+property = "min-width"
+token = "size.slider_knob"
+
+[[decl]]
+selector = "scale slider"
+property = "min-height"
+token = "size.slider_knob"
+
+[[decl]]
+selector = "scale slider"
+property = "border-radius"
+token = "radius.pill"
+
+[[decl]]
+selector = "scale slider"
+property = "background"
+token = "color.slider_knob"
+
+[[decl]]
+selector = "scale slider"
+property = "border"
+tokens = ["border.slider_knob", "color.slider_knob_border"]
+
+[[decl]]
+selector = "scale slider"
+property = "box-shadow"
+structural = "reset"
+
+[[decl]]
+selector = "scale:hover slider"
+property = "background"
+token = "color.slider_knob_hover"
+
+[[decl]]
+selector = ".muted scale highlight"
+property = "background"
+token = "color.slider_fill_muted"
+
+[[decl]]
+selector = ".icon-btn"
+property = "font-size"
+token = "type.size_icon_button"
+
+[[decl]]
+selector = ".icon-btn"
+property = "min-width"
+token = "size.icon_button"
+
+[[decl]]
+selector = ".icon-btn.on"
+property = "background"
+token = "color.toggle_on"
+
+[[decl]]
+selector = ".icon-btn.on"
+property = "color"
+token = "color.text_on_accent"
+
+[[decl]]
+selector = ".media-title"
+property = "font-weight"
+token = "type.weight_strong"
+
+[[decl]]
+selector = ".media-controls button"
+property = "font-size"
+token = "type.size_icon"
+
+[[decl]]
+selector = ".media-controls button"
+property = "padding"
+token = "space.media_button_padding"
+
+[[decl]]
+selector = ".row"
+property = "border-radius"
+token = "radius.row"
+
+[[decl]]
+selector = ".row"
+property = "padding"
+token = "space.row_padding"
+
+[[decl]]
+selector = ".row.current"
+property = "background"
+token = "color.row_current"
+
+[[decl]]
+selector = ".row.current"
+property = "box-shadow"
+tokens = ["border.hover_ring", "color.row_current_ring"]
+
+[[decl]]
+selector = ".row .badge"
+property = "color"
+token = "color.badge"
+
+[[decl]]
+selector = ".row .badge"
+property = "font-size"
+token = "type.size_small"
+
+[[decl]]
+selector = ".list-sep"
+property = "background"
+token = "color.separator"
+combined_opacity = 0.15
+
+[[decl]]
+selector = ".list-sep"
+property = "opacity"
+token = "color.separator"
+combined_with_background = true
+
+[[decl]]
+selector = ".list-sep"
+property = "min-height"
+token = "size.separator"
+
+[[decl]]
+selector = "entry"
+property = "background"
+token = "color.entry"
+
+[[decl]]
+selector = "entry"
+property = "border"
+tokens = ["border.entry", "color.entry_border"]
+
+[[decl]]
+selector = "entry"
+property = "border-radius"
+token = "radius.entry"
+
+[[decl]]
+selector = "entry"
+property = "color"
+token = "color.text"
+
+[[decl]]
+selector = "entry"
+property = "padding"
+token = "space.control_padding"
+
+[[decl]]
+selector = "entry:focus-within"
+property = "border-color"
+token = "color.entry_border_focus"
+
+[[decl]]
+selector = ".accent-btn"
+property = "background"
+token = "color.button_accent"
+
+[[decl]]
+selector = ".accent-btn"
+property = "color"
+token = "color.text_on_accent"
+
+[[decl]]
+selector = ".accent-btn"
+property = "font-weight"
+token = "type.weight_strong"
+
+[[decl]]
+selector = ".accent-btn:hover"
+property = "background"
+token = "color.button_accent_hover"
+
+[[decl]]
+selector = "switch"
+property = "background"
+token = "color.switch_track"
+
+[[decl]]
+selector = "switch"
+property = "border-radius"
+token = "radius.pill"
+
+[[decl]]
+selector = "switch"
+property = "border"
+structural = "reset"
+
+[[decl]]
+selector = "switch:checked"
+property = "background"
+token = "color.switch_track_on"
+
+[[decl]]
+selector = "switch slider"
+property = "background"
+token = "color.switch_knob"
+
+[[decl]]
+selector = "switch slider"
+property = "border-radius"
+token = "radius.pill"
+
+[[decl]]
+selector = "switch slider"
+property = "min-width"
+token = "size.switch_knob"
+
+[[decl]]
+selector = "switch slider"
+property = "min-height"
+token = "size.switch_knob"
+
+[[decl]]
+selector = "switch:checked slider"
+property = "background"
+token = "color.switch_knob_on"
+
+[[decl]]
+selector = "scrollbar"
+property = "background"
+structural = "reset"
+
+[[decl]]
+selector = "scrollbar slider"
+property = "background"
+token = "color.scrollbar"
+
+[[decl]]
+selector = "scrollbar slider"
+property = "border-radius"
+token = "radius.pill"
+
+[[decl]]
+selector = "scrollbar slider"
+property = "min-width"
+token = "size.scrollbar"

@@ -1,0 +1,31 @@
+# cargo-deny policy (D7). Licences are allow-listed; every dependency is justified in its commit.
+[graph]
+targets = ["x86_64-unknown-linux-gnu"]
+
+[licenses]
+allow = [
+    "MIT",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "Unicode-3.0",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "Zlib",
+]
+confidence-threshold = 0.9
+
+[licenses.private]
+ignore = true
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+allow-wildcard-paths = true
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-git = [
+    "ssh://git@github.com/Moins-Technologies-Inc/OuroConfig.git",
+    "ssh://git@github.com/Moins-Technologies-Inc/OuroRuntime.git",
+]
